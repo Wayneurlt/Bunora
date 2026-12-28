@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nuxtjs",
   "installCommand": "cd ../.. && npm ci",
-  "buildCommand": "npm run build",
+  "buildCommand": "cd ../.. && npm run build:vercel",
   "regions": ["fra1"]
 }

@@ -18,6 +18,10 @@
     "db:migrate": "npm run db:migrate -w @bunora/api",
     "db:seed": "npm run db:seed -w @bunora/api",
     "test": "npm run build:shared && npm test -w @bunora/shared && npm test -w @bunora/api",
-    "typecheck": "npm run build:shared && npm run typecheck -w @bunora/api && npm run typecheck -w @bunora/web"
+    "typecheck": "npm run build:shared && npm run typecheck -w @bunora/api && npm run typecheck -w @bunora/web",
+    "build:vercel": "npm run build -w @bunora/shared && npm run build -w @bunora/api && npm run build -w @bunora/web && node scripts/vercel-api-function.mjs"
+  },
+  "devDependencies": {
+    "@vercel/nft": "^1.11.23"
   }
 }

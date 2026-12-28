@@ -57,10 +57,11 @@ export class BusinessController {
   /** Any signed-in member of the business may load the logo (shown in the app shell and receipts). */
   @Get('logo')
   async logo(@Ctx() ctx: AuthContext, @Res() res: Response) {
-    const file = await this.business.logoPath(ctx);
-    res.setHeader('Content-Type', mimeFromPath(file));
+    const logo = await this.business.logoLocation(ctx);
     res.setHeader('Cache-Control', 'private, max-age=300');
+    if ('url' in logo) return res.redirect(302, logo.url);
+    res.setHeader('Content-Type', mimeFromPath(logo.file));
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.sendFile(file);
+    res.sendFile(logo.file);
   }
 }

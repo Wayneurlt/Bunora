@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { promises as fs } from 'node:fs';
 import type { BusinessSettingsInput } from '@bunora/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
 import type { AuthContext } from '../../common/auth/auth-context';
 import { NotFound } from '../../common/http/errors';
 import { SEQUENCE_DEFAULTS } from '../../common/sequence.service';
-import { resolveUpload, storeUpload } from '../../common/uploads';
+import { deleteUpload, isRemoteUpload, resolveUpload, storeUpload } from '../../common/uploads';
 
 export interface BusinessProfileUpdate {
   name: string; legalName?: string; businessType: 'RETAIL' | 'WHOLESALE' | 'SUPERMARKET' | 'DISTRIBUTOR' | 'RETAIL_WHOLESALE';
@@ -79,15 +78,16 @@ export class BusinessService {
   async uploadLogo(ctx: AuthContext, file: { buffer: Buffer; size: number } | undefined) {
     const stored = await storeUpload(ctx.businessId, file, { allowed: ['image/png', 'image/jpeg', 'image/webp'], maxBytes: 2 * 1024 * 1024, prefix: 'logo' });
     const before = await this.prisma.business.findUniqueOrThrow({ where: { id: ctx.businessId }, select: { logoPath: true } });
-    await this.prisma.business.update({ where: { id: ctx.businessId }, data: { logoPath: stored.relativePath } });
+    await this.prisma.business.update({ where: { id: ctx.businessId }, data: { logoPath: stored.ref } });
     await this.audit.log(ctx, { action: 'business.logo_updated', entityType: 'Business', entityId: ctx.businessId, summary: 'Uploaded a new logo' });
-    if (before.logoPath) await fs.unlink(resolveUpload(before.logoPath)).catch(() => undefined);
+    if (before.logoPath) await deleteUpload(before.logoPath);
     return { ok: true };
   }
 
-  async logoPath(ctx: AuthContext) {
+  /** Where the logo lives: a Vercel Blob URL, or a file on this server's disk. */
+  async logoLocation(ctx: AuthContext): Promise<{ url: string } | { file: string }> {
     const b = await this.prisma.business.findUniqueOrThrow({ where: { id: ctx.businessId }, select: { logoPath: true } });
     if (!b.logoPath) throw new NotFound('Logo');
-    return resolveUpload(b.logoPath);
+    return isRemoteUpload(b.logoPath) ? { url: b.logoPath } : { file: resolveUpload(b.logoPath) };
   }
 }

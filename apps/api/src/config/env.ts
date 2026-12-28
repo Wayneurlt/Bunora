@@ -11,6 +11,8 @@ const envSchema = z.object({
     .transform((v) => v === 'true'),
   UPLOAD_DIR: z.string().default('./uploads'),
   WEB_ORIGIN: z.string().optional(),
+  /** Vercel Blob token: when set, uploads go to Blob storage instead of UPLOAD_DIR. */
+  BLOB_READ_WRITE_TOKEN: z.string().optional(),
   /** Failed logins before the account is temporarily locked. */
   LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(3).default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).default(15),

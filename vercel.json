@@ -1,13 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "services": {
     "api": {
       "root": "apps/api",
       "framework": "nestjs",
       "installCommand": "cd ../.. && npm ci",
       "buildCommand": "cd ../.. && npm run build -w @bunora/shared && npm run build -w @bunora/api",
-      "entrypoint": "dist/main.js"
+      "entrypoint": "server.js"
     },
     "web": {
       "root": "apps/web",
@@ -17,7 +19,17 @@
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": { "service": "api" } },
-    { "source": "/(.*)", "destination": { "service": "web" } }
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ]
 }

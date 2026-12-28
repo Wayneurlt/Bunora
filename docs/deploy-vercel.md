@@ -5,7 +5,7 @@ Bunora deploys as **one Vercel project with two services**, configured in `verce
 - **web** (`apps/web`, Nuxt): the pages people sign in to. Every path except `/api/*` goes here.
 - **api** (`apps/api`, NestJS): the server and database logic. `/api/*` goes here, and the service sees the original path (for example `/api/health`).
 
-Both services install from the repository root with `npm ci`. The api service builds the shared package and the API (`prisma generate` and `nest build`), then runs the compiled `dist/main.js`. Functions run in Frankfurt (`fra1`), next to the Neon database. Services are a Beta feature on Vercel, available on all plans.
+Both services install from the repository root with `npm ci`. The api service builds the shared package and the API (`prisma generate` and `nest build`), then serves it through `apps/api/server.js`, which loads the compiled `dist/serverless.js`. Functions run in Frankfurt (`fra1`), next to the Neon database. Services are a Beta feature on Vercel, available on all plans.
 
 > **Hobby plan:** Vercel's free Hobby plan is meant for personal, non-commercial use. It is fine for testing. Move to Pro before the business relies on it.
 

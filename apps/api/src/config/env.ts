@@ -11,6 +11,8 @@ const envSchema = z.object({
     .transform((v) => v === 'true'),
   UPLOAD_DIR: z.string().default('./uploads'),
   WEB_ORIGIN: z.string().optional(),
+  /** Shared with the web app's /api proxy so it can pass on the visitor's IP. */
+  PROXY_SECRET: z.string().min(16).optional(),
   /** Vercel Blob token: when set, uploads go to Blob storage instead of UPLOAD_DIR. */
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
   /** Failed logins before the account is temporarily locked. */

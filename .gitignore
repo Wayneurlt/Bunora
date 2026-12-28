@@ -13,3 +13,4 @@ apps/api/src/generated/
 apps/api/uploads/
 .dev-db/
 .DS_Store
+.vercel/

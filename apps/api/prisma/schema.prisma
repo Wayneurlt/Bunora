@@ -1680,6 +1680,7 @@ model GoodsReceipt {
   purchaseOrder PurchaseOrder?     @relation(fields: [purchaseOrderId], references: [id])
   location      Location           @relation(fields: [locationId], references: [id])
   items         GoodsReceiptItem[]
+  payments      SupplierPayment[]
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
@@ -1783,6 +1784,8 @@ model SupplierPayment {
   businessId     String            @db.Uuid
   branchId       String            @db.Uuid
   supplierId     String            @db.Uuid
+  /// Set when the payment was made on delivery, for that goods received note.
+  goodsReceiptId String?           @db.Uuid
   number         String
   method         PaymentMethod
   amount         Decimal           @db.Decimal(18, 2)
@@ -1796,14 +1799,16 @@ model SupplierPayment {
   journalEntryId String?           @unique @db.Uuid
   createdAt      DateTime          @default(now())
 
-  supplier    Supplier                    @relation(fields: [supplierId], references: [id])
-  allocations SupplierPaymentAllocation[]
+  supplier     Supplier                    @relation(fields: [supplierId], references: [id])
+  goodsReceipt GoodsReceipt?               @relation(fields: [goodsReceiptId], references: [id])
+  allocations  SupplierPaymentAllocation[]
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
   branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   @@unique([businessId, number])
   @@index([businessId, status])
+  @@index([goodsReceiptId])
   @@map("supplier_payments")
 }
 

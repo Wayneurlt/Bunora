@@ -1,11 +1,11 @@
 # Putting Bunora on Vercel
 
-Bunora deploys as **one Vercel project** with its root in `apps/web`. A single build produces two parts:
+Bunora deploys as **one Vercel project with two services**, configured in `vercel.json` at the root of the repository:
 
-- **The website** (Nuxt): the pages people sign in to.
-- **The API** (NestJS): one Vercel function in Frankfurt, next to the Neon database. Every `/api/*` request goes straight to it.
+- **web** (`apps/web`, Nuxt): the pages people sign in to. Every path except `/api/*` goes here.
+- **api** (`apps/api`, NestJS): the server and database logic. `/api/*` goes here, and the service sees the original path (for example `/api/health`).
 
-`npm run build:vercel` produces both. It builds the shared package, the API and the website, then runs `scripts/vercel-api-function.mjs`. That script adds the API function to the website's Vercel output.
+Both services install from the repository root with `npm ci`. The api service builds the shared package and the API (`prisma generate` and `nest build`), then runs the compiled `dist/main.js`. Functions run in Frankfurt (`fra1`), next to the Neon database. Services are a Beta feature on Vercel, available on all plans.
 
 > **Hobby plan:** Vercel's free Hobby plan is meant for personal, non-commercial use. It is fine for testing. Move to Pro before the business relies on it.
 
@@ -18,8 +18,8 @@ Bunora deploys as **one Vercel project** with its root in `apps/web`. A single b
 2. Go to <https://vercel.com/new>. Under **Import Git Repository**, find **Bunora** and click **Import**.
    - If it isn't listed, click **Adjust GitHub App Permissions** and give Vercel access to the repository.
 3. **Project Name:** `bunora`.
-4. **Root Directory:** click **Edit**, choose `apps/web`, then click **Continue**.
-5. **Framework Preset:** Nuxt.js. Leave the build settings alone; `apps/web/vercel.json` sets them.
+4. **Root Directory:** leave it at the repository root (`./`). Vercel reads the two services from `vercel.json`.
+5. Leave the framework and build settings alone; `vercel.json` sets them for each service.
 6. Under **Environment Variables**, add these:
 
    | Name | Value |
@@ -44,7 +44,7 @@ Until Blob is connected, uploading a logo shows "File uploads are not set up on 
 ## Checks
 
 - `https://<your address>/api/health` shows `{"status":"ok", …}`.
-- The API function runs in **Frankfurt (fra1)**, set in `apps/web/vercel.json` and in the function's own config.
+- Functions run in **Frankfurt (fra1)**, set by `regions` in `vercel.json`. In the project, **Settings → Functions** should show Frankfurt.
 - After changing an environment variable, redeploy. Settings only take effect on a new deployment.
 
 ## Updates

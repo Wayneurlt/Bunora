@@ -1,7 +1,5 @@
 import { fileURLToPath } from 'node:url';
 
-const apiUrl = process.env.API_URL ?? 'http://localhost:3001';
-
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   // Bunora is an authenticated business application: render on the client and
@@ -24,8 +22,11 @@ export default defineNuxtConfig({
   alias: {
     '@bunora/shared': fileURLToPath(new URL('../../packages/shared/src/index.ts', import.meta.url)),
   },
-  routeRules: {
-    '/api/**': { proxy: `${apiUrl}/api/**` },
+  runtimeConfig: {
+    // Server-only settings for the /api proxy (server/routes/api). Override at
+    // runtime with NUXT_API_URL and NUXT_API_PROXY_SECRET.
+    apiUrl: 'http://localhost:3001',
+    apiProxySecret: '',
   },
   icon: {
     // Keep the icon endpoint away from the /api proxy and bundle icons locally (works offline).

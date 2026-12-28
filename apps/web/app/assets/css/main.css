@@ -1,0 +1,138 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@source "../../../../../packages/shared/src";
+
+/*
+ * Bunora design tokens.
+ * Azure (primary) is the accent; saffron (secondary) is used sparingly.
+ * Screens sit on a soft grey canvas with white floating cards.
+ * Figures always use tabular numerals.
+ */
+@theme static {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-azure-50: #eef5ff;
+  --color-azure-100: #d9e8ff;
+  --color-azure-200: #bcd7ff;
+  --color-azure-300: #8ebeff;
+  --color-azure-400: #5c9cfb;
+  --color-azure-500: #2f7cf6;
+  --color-azure-600: #1f63e0;
+  --color-azure-700: #1a4fc0;
+  --color-azure-800: #1b449b;
+  --color-azure-900: #1c3c7b;
+  --color-azure-950: #15264b;
+
+  --color-saffron-50: #fff8eb;
+  --color-saffron-100: #feecc7;
+  --color-saffron-200: #fdd78a;
+  --color-saffron-300: #fcbd4d;
+  --color-saffron-400: #f9a526;
+  --color-saffron-500: #f2870d;
+  --color-saffron-600: #d66408;
+  --color-saffron-700: #b1450b;
+  --color-saffron-800: #8f3610;
+  --color-saffron-900: #762e11;
+  --color-saffron-950: #441504;
+}
+
+:root {
+  --ui-primary: var(--ui-color-primary-600);
+  --ui-radius: 0.25rem;
+  --ui-bg: #ffffff;
+  --ui-bg-muted: #f7f8fa;
+  --ui-bg-elevated: #f1f3f6;
+  --ui-border: #e6e9ee;
+  /* Validated chart colour (single series) on the white card surface. */
+  --ui-chart-1: #2f7cf6;
+  --ui-chart-2: #d99a00;
+  --ui-chart-3: #8b5cf6;
+  --bunora-canvas: #eef0f4;
+}
+
+.dark {
+  --ui-primary: var(--ui-color-primary-400);
+  --ui-bg: #1a1d23;
+  --ui-bg-muted: #1f2329;
+  --ui-bg-elevated: #252a31;
+  --ui-border: #2c3139;
+  /* Validated against the dark card surface #1a1d23. */
+  --ui-chart-1: #4d93f8;
+  --ui-chart-2: #c98a00;
+  --ui-chart-3: #8b6cf0;
+  --bunora-canvas: #0f1114;
+}
+
+body {
+  background-color: var(--bunora-canvas);
+  font-feature-settings: "cv11", "ss01";
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one card surface used across the app (a component layer, so utilities can still adjust it). */
+@layer components {
+  .bunora-card {
+    background-color: var(--ui-bg);
+    border-radius: 1.75rem;
+    box-shadow: 0 1px 3px rgb(16 24 40 / 0.05), 0 1px 2px rgb(16 24 40 / 0.03);
+  }
+}
+
+/*
+ * Active header tab: a "browser tab" cut out of the white header bar in the
+ * canvas colour. Rounded top corners, and concave fillets at the bottom so it
+ * flows into the page beneath.
+ */
+.bunora-tab-active {
+  --tab-r: 1.25rem;
+  position: relative;
+  background: var(--bunora-canvas);
+  border-radius: var(--tab-r) var(--tab-r) 0 0;
+}
+.bunora-tab-active::before,
+.bunora-tab-active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: var(--tab-r);
+  height: var(--tab-r);
+  pointer-events: none;
+}
+.bunora-tab-active::before {
+  left: calc(var(--tab-r) * -1);
+  background: radial-gradient(circle at 0 0, transparent calc(var(--tab-r) - 0.5px), var(--bunora-canvas) var(--tab-r));
+}
+.bunora-tab-active::after {
+  right: calc(var(--tab-r) * -1);
+  background: radial-gradient(circle at 100% 0, transparent calc(var(--tab-r) - 0.5px), var(--bunora-canvas) var(--tab-r));
+}
+
+.bunora-canvas {
+  background-color: var(--bunora-canvas);
+}
+
+/* Subtle diagonal weave used on brand surfaces (auth screens, empty states). */
+.bunora-weave {
+  background-image:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.04) 0 1px, transparent 1px 14px);
+}
+
+@media print {
+  .no-print { display: none !important; }
+}
+
+/* Soft decorative halo used in the corner of stat cards. */
+.bunora-halo {
+  background: radial-gradient(circle at center, color-mix(in oklab, var(--halo, var(--ui-primary)) 16%, transparent) 0%, transparent 70%);
+}
+
+/* Vertical hairline fill used for chart bars (matches the striped bar style). */
+.bunora-stripes {
+  background-image: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 4px);
+}

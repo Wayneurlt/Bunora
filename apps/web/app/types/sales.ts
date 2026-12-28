@@ -16,6 +16,8 @@ export interface PosProduct {
 export interface CashDay {
   branch: { id: string; name: string }; date: string; salesCount: number; salesTotal: string; onAccount: string; expectedCash: string;
   takings: { method: string; amount: string }[];
+  /** Cash paid to suppliers from the till that day. */
+  paidOut: string;
   count: { id: string; countedCash: string; variance: string; notes: string | null; countedBy: string | null; createdAt: string } | null;
 }
 export interface CashCountRow {

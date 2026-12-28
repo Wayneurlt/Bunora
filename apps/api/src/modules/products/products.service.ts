@@ -66,7 +66,7 @@ export class ProductsService {
     const [rows, total] = await Promise.all([
       this.prisma.product.findMany({
         where,
-        include: { category: { select: { id: true, name: true } }, brand: { select: { id: true, name: true } }, baseUnit: { select: { id: true, abbreviation: true } } },
+        include: { category: { select: { id: true, name: true } }, brand: { select: { id: true, name: true } }, baseUnit: { select: { id: true, abbreviation: true } }, taxRate: { select: { rate: true, isActive: true } } },
         orderBy: orderBy(q, ['name', 'sku', 'retailPrice', 'createdAt', 'updatedAt'] as const, 'name'),
         ...paginate(q),
       }),

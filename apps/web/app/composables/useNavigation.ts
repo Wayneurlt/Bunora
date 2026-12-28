@@ -48,6 +48,7 @@ export const NAV_MODULES: NavModule[] = [
     key: 'inventory', label: 'Stock', icon: 'i-lucide-warehouse',
     pages: [
       { label: 'Stock levels', to: '/inventory', icon: 'i-lucide-boxes', permissions: ['inventory.view'], description: 'What is on hand at every location' },
+      { label: 'Receive stock', to: '/inventory/receipts', icon: 'i-lucide-truck', permissions: ['purchasing.receive', 'suppliers.view'], description: 'Deliveries from suppliers: add stock and record what you owe or paid' },
       { label: 'Movements', to: '/inventory/movements', icon: 'i-lucide-arrow-left-right', permissions: ['inventory.view'], description: 'The stock ledger: every change, in order' },
       { label: 'Adjustments', to: '/inventory/adjustments', icon: 'i-lucide-clipboard-pen', permissions: ['inventory.adjust', 'inventory.adjust.approve', 'inventory.view'], description: 'Damage, expiry, loss and corrections' },
     ],

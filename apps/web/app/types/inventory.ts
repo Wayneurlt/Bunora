@@ -13,6 +13,7 @@ export interface ProductRow {
   retailPrice: string; wholesalePrice: string | null; costPrice?: string; reorderLevel: string; trackInventory: boolean;
   category: { id: string; name: string } | null; brand: { id: string; name: string } | null; baseUnit: { id: string; abbreviation: string };
   onHand: string; stockValue?: string; stockStatus: StockStatus;
+  taxRate?: { rate: string; isActive?: boolean } | null;
 }
 
 export interface ProductUnitRow {
@@ -63,4 +64,36 @@ export const ADJ_STATUS: Record<string, { label: string; color: 'success' | 'war
 };
 export const STOCK_STATUS: Record<StockStatus, { label: string; color: 'success' | 'warning' | 'error' | 'neutral' }> = {
   ok: { label: 'In stock', color: 'success' }, low: { label: 'Low stock', color: 'warning' }, out: { label: 'Out of stock', color: 'error' }, untracked: { label: 'Not tracked', color: 'neutral' },
+};
+
+/* Receiving stock from suppliers */
+
+export interface SupplierOption { id: string; code: string; name: string; phone: string | null; contactPerson: string | null; balance: string }
+
+export interface ReceiveContext {
+  today: string;
+  vatRegistered: boolean;
+  defaultVatRate: string;
+  payAccounts: { id: string; name: string; type: 'CASH' | 'TILL' | 'PETTY_CASH' | 'BANK' | 'MOBILE_MONEY'; branchId: string | null }[];
+  can: { pay: boolean; createSuppliers: boolean; viewCosts: boolean };
+}
+
+export interface GoodsReceiptRow {
+  id: string; number: string; receivedAt: string; supplierRef: string | null; itemCount: number; total: string; paid: boolean; receivedBy: string | null;
+  supplier: { id: string; name: string };
+  location: { id: string; name: string; branch: { id: string; name: string } };
+}
+
+export interface GoodsReceiptDetail {
+  id: string; number: string; status: string; receivedAt: string; date: string; supplierRef: string | null; notes: string | null; receivedBy: string | null;
+  supplier: { id: string; code: string; name: string; phone: string | null };
+  location: { id: string; name: string; code: string; branch: { id: string; name: string } };
+  items: { id: string; product: { id: string; name: string; sku: string; baseUnit: { abbreviation: string } }; quantity: string; unitCost: string; lineTotal: string; batchNumber: string | null; expiryDate: string | null }[];
+  net: string; vat: string; total: string; supplierBalance: string;
+  payment: { number: string; amount: string; method: string; reference: string | null; paidAt: string; account: { id: string; name: string; type: string } | null } | null;
+  journals: { id: string; number: string; source: string; date: string; description: string }[];
+}
+
+export const MONEY_ACCOUNT_TYPE_LABELS: Record<string, string> = {
+  TILL: 'Till cash', CASH: 'Cash', PETTY_CASH: 'Petty cash', MOBILE_MONEY: 'M-Pesa', BANK: 'Bank',
 };

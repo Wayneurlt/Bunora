@@ -41,12 +41,17 @@ export class CashCountService {
     const branch = await this.branch(db, ctx, branchId);
     const range = localRange(ymd, ymd, ctx.timezone);
     const saleWhere: Prisma.SaleWhereInput = { businessId: ctx.businessId, branchId, status: 'COMPLETED', saleDate: range };
-    const [sales, byMethod, count] = await Promise.all([
+    const tills = await db.moneyAccount.findMany({ where: { businessId: ctx.businessId, branchId, type: 'TILL' }, select: { id: true } });
+    const [sales, byMethod, count, paidOut] = await Promise.all([
       db.sale.aggregate({ where: saleWhere, _sum: { total: true, amountDue: true }, _count: true }),
       db.customerPayment.groupBy({ by: ['method'], where: { businessId: ctx.businessId, allocations: { some: { sale: saleWhere } } }, _sum: { amount: true } }),
       db.cashCount.findUnique({ where: { branchId_date: { branchId, date: dateOnly(ymd) } } }),
+      // Suppliers paid in cash from the till that day (recorded when receiving stock).
+      db.supplierPayment.aggregate({ where: { businessId: ctx.businessId, status: 'POSTED', paidAt: dateOnly(ymd), moneyAccountId: { in: tills.map((t) => t.id) } }, _sum: { amount: true } }),
     ]);
-    const expected = money(dec(byMethod.find((m) => m.method === 'CASH')?._sum.amount));
+    const cashTaken = money(dec(byMethod.find((m) => m.method === 'CASH')?._sum.amount));
+    const paidOutCash = money(dec(paidOut._sum.amount));
+    const expected = cashTaken.minus(paidOutCash);
     const counter = count ? await db.user.findUnique({ where: { id: count.countedById }, select: { fullName: true } }) : null;
     return {
       branch, date: ymd,
@@ -54,6 +59,7 @@ export class CashCountService {
       salesTotal: toMoneyString(sales._sum.total),
       onAccount: toMoneyString(sales._sum.amountDue),
       takings: byMethod.map((m) => ({ method: m.method, amount: toMoneyString(m._sum.amount) })),
+      paidOut: toMoneyString(paidOutCash),
       expectedCash: toMoneyString(count ? count.expectedCash : expected),
       count: count && {
         id: count.id, countedCash: toMoneyString(count.countedCash), variance: toMoneyString(count.variance),

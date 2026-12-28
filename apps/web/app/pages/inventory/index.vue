@@ -62,7 +62,7 @@ function exportCsv() {
         <template #right>
           <UButton color="neutral" variant="outline" icon="i-lucide-download" label="Export" class="bg-default" :disabled="!data?.items.length" @click="exportCsv" />
           <UButton v-if="session.can('inventory.adjust')" to="/inventory/adjustments/new" color="neutral" variant="outline" class="bg-default" icon="i-lucide-sliders-horizontal" label="Adjust stock" />
-          <UButton v-if="session.can('purchasing.receive')" to="/inventory/receipts/new" icon="i-lucide-truck" label="Receive stock" />
+          <UButton v-if="session.can('purchasing.receive')" to="/inventory/receipts/new" icon="i-lucide-plus" label="Add stock" />
         </template>
       </PageHeader>
     </template>

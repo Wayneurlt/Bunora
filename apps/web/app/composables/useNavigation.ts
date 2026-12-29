@@ -34,8 +34,12 @@ export const NAV_MODULES: NavModule[] = [
     ],
   },
   {
+    key: 'expenses', label: 'Expenses', icon: 'i-lucide-wallet-cards',
+    pages: [{ label: 'Expenses', to: '/expenses', icon: 'i-lucide-wallet-cards', permissions: ['expenses.view', 'expenses.create'], description: 'Rent, electricity, water, salaries and other running costs' }],
+  },
+  {
     key: 'reports', label: 'Reports', icon: 'i-lucide-chart-column',
-    pages: [{ label: 'Reports', to: '/reports', icon: 'i-lucide-chart-column', permissions: ['reports.sales', 'reports.inventory'], description: 'Sales, products, profit, payments and stock' }],
+    pages: [{ label: 'Reports', to: '/reports', icon: 'i-lucide-chart-column', permissions: ['reports.sales', 'reports.inventory', 'reports.financial'], description: 'Sales, products, profit, income statement, payments and stock' }],
   },
   {
     key: 'products', label: 'Products', icon: 'i-lucide-package',

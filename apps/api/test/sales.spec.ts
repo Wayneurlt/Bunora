@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { PrismaService } from '../src/prisma/prisma.service';
+import { addDays } from '../src/common/util/dates';
 import { dec, sum } from '../src/common/util/money';
 import { createApp, createEmployee, registerOwner, resetDatabase, type Client } from './helpers';
 
@@ -124,6 +125,7 @@ describe('Sales entry, cash counts and reports', () => {
     const listed = (await cashier.c.get('/sales').expect(200)).body;
     expect(listed.items).toHaveLength(3);
     await cashier.c.get('/reports/sales-summary?from=2026-01-01&to=2026-12-31').expect(403);
+    await cashier.c.get('/reports/income-statement?from=2026-01-01&to=2026-12-31').expect(403);
   });
 
   it('sells on credit only to a registered customer within the credit limit', async () => {
@@ -211,6 +213,16 @@ describe('Sales entry, cash counts and reports', () => {
     const stock = (await c.get('/reports/stock').expect(200)).body;
     expect(stock.items[0]).toMatchObject({ quantity: '36', value: '2160.00' });
     await c.get(`/reports/sales-summary?from=${day}&to=${prev}`).expect(400);
+
+    // The income statement reads the posted books and agrees with the sales figures.
+    const is = (await c.get(`/reports/income-statement?from=${prev}&to=${day}`).expect(200)).body;
+    expect(is.totals).toMatchObject({ revenue: '1320.69', grossProfit: '480.69', netProfit: '480.69', grossMargin: 36.4 });
+    expect(is.sections.find((s: { key: string }) => s.key === 'costOfSales').total).toBe('840.00');
+    expect(is.previous).toEqual({ from: addDays(prev, -2), to: addDays(prev, -1) });
+    expect(is.previousTotals.revenue).toBe('0.00');
+    // Only the day before: the first sale only.
+    const one = (await c.get(`/reports/income-statement?from=${prev}&to=${prev}`).expect(200)).body;
+    expect(one.totals.revenue).toBe('200.00');
   });
 
   it('keeps sales private to their business', async () => {

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthContext } from '../../common/auth/auth-context';
-import { localRange } from '../../common/util/dates';
+import { addDays, localRange } from '../../common/util/dates';
 import { dec, toMoneyString } from '../../common/util/money';
 
 const S = Prisma.sql;
@@ -17,6 +17,23 @@ function branchCond(column: string, scope: string[] | null) {
 
 export interface ReportRange { from: string; to: string; branchId?: string }
 export type Grouping = 'day' | 'week' | 'month';
+
+/** Income statement sections, in the order they are presented. */
+const IS_SECTIONS = [
+  { key: 'revenue', label: 'Revenue', credit: true },
+  { key: 'costOfSales', label: 'Cost of sales', credit: false },
+  { key: 'operatingExpenses', label: 'Operating expenses', credit: false },
+  { key: 'otherIncome', label: 'Other income', credit: true },
+  { key: 'otherExpenses', label: 'Other expenses', credit: false },
+] as const;
+type SectionKey = (typeof IS_SECTIONS)[number]['key'];
+
+function sectionOf(type: string, subtype: string): SectionKey {
+  if (type === 'REVENUE') return subtype === 'SALES' ? 'revenue' : 'otherIncome';
+  if (subtype === 'COST_OF_SALES') return 'costOfSales';
+  if (subtype === 'OTHER_EXPENSE') return 'otherExpenses';
+  return 'operatingExpenses';
+}
 
 /** Every period start between two dates, so charts and tables show quiet days as zero instead of skipping them. */
 function periods(from: string, to: string, group: Grouping): string[] {
@@ -142,6 +159,68 @@ export class ReportsService {
       from: q.from, to: q.to,
       methods: [...methods.values()].sort((a, b) => b.amount.comparedTo(a.amount)).map((g) => ({ ...g, amount: m(g.amount) })),
       totals: { received: m(received), onAccount: m(due?.due), onAccountSales: due?.count ?? 0 },
+    };
+  }
+
+  /**
+   * Income statement (profit and loss) read from the posted general ledger:
+   * every posted journal line on an income or expense account dated in the
+   * period. Year-end closing entries are left out so closed years still show
+   * their profit. Each figure is compared with the period of the same length
+   * just before. With a branch chosen, only entries tagged to that branch
+   * count; business-wide entries appear under All branches.
+   */
+  async incomeStatement(ctx: AuthContext, q: ReportRange) {
+    const branches = ctx.branchScope(q.branchId);
+    const days = Math.round((Date.parse(q.to) - Date.parse(q.from)) / 86_400_000) + 1;
+    const prevTo = addDays(q.from, -1);
+    const prevFrom = addDays(prevTo, -(days - 1));
+    const rows = await this.prisma.$queryRaw<{ id: string; code: string; name: string; type: string; subtype: string; cur: D; prev: D }[]>(S`
+      SELECT a.id, a.code, a.name, a.type::text AS type, a.subtype::text AS subtype,
+             SUM(CASE WHEN j.date >= ${q.from}::date THEN l.credit - l.debit ELSE 0 END) AS cur,
+             SUM(CASE WHEN j.date < ${q.from}::date THEN l.credit - l.debit ELSE 0 END) AS prev
+      FROM journal_lines l
+      JOIN journal_entries j ON j.id = l."journalEntryId"
+      JOIN accounts a ON a.id = l."accountId"
+      WHERE l."businessId" = ${ctx.businessId}::uuid AND j."businessId" = ${ctx.businessId}::uuid
+        AND j.status = 'POSTED' AND j.source <> 'YEAR_END'
+        AND a.type IN ('REVENUE', 'EXPENSE')
+        AND j.date >= ${prevFrom}::date AND j.date <= ${q.to}::date
+        ${branchCond('COALESCE(l."branchId", j."branchId")', branches)}
+      GROUP BY a.id, a.code, a.name, a.type, a.subtype
+      ORDER BY a.code`);
+
+    const sections = IS_SECTIONS.map((sec) => {
+      const sign = sec.credit ? 1 : -1; // income is a net credit, costs a net debit
+      const accounts = rows
+        .filter((r) => sectionOf(r.type, r.subtype) === sec.key)
+        .map((r) => ({ id: r.id, code: r.code, name: r.name, amount: dec(r.cur).times(sign), previous: dec(r.prev).times(sign) }))
+        .filter((a) => !a.amount.isZero() || !a.previous.isZero());
+      const total = accounts.reduce((t, a) => t.plus(a.amount), dec(0));
+      const previous = accounts.reduce((t, a) => t.plus(a.previous), dec(0));
+      return { key: sec.key, label: sec.label, accounts, total, previous };
+    });
+    const get = (k: SectionKey) => sections.find((x) => x.key === k)!;
+    const calc = (pick: 'total' | 'previous') => {
+      const revenue = get('revenue')[pick];
+      const grossProfit = revenue.minus(get('costOfSales')[pick]);
+      const operatingProfit = grossProfit.minus(get('operatingExpenses')[pick]);
+      const netProfit = operatingProfit.plus(get('otherIncome')[pick]).minus(get('otherExpenses')[pick]);
+      const margin = (v: Prisma.Decimal) => (revenue.gt(0) ? v.div(revenue).times(100).toDecimalPlaces(1).toNumber() : null);
+      return {
+        revenue: m(revenue), grossProfit: m(grossProfit), operatingProfit: m(operatingProfit), netProfit: m(netProfit),
+        expenses: m(get('costOfSales')[pick].plus(get('operatingExpenses')[pick]).plus(get('otherExpenses')[pick])),
+        grossMargin: margin(grossProfit), netMargin: margin(netProfit),
+      };
+    };
+    return {
+      from: q.from, to: q.to, previous: { from: prevFrom, to: prevTo },
+      sections: sections.map((sec) => ({
+        key: sec.key, label: sec.label, total: m(sec.total), previous: m(sec.previous),
+        accounts: sec.accounts.map((a) => ({ ...a, amount: m(a.amount), previous: m(a.previous) })),
+      })),
+      totals: calc('total'),
+      previousTotals: calc('previous'),
     };
   }
 

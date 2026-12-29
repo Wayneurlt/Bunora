@@ -36,6 +36,12 @@ export class ReportsController {
     return this.reports.payments(ctx, q);
   }
 
+  @Get('income-statement')
+  @RequirePermissions('reports.financial')
+  incomeStatement(@Ctx() ctx: AuthContext, @Query(new ZodPipe(range)) q: z.infer<typeof range>) {
+    return this.reports.incomeStatement(ctx, q);
+  }
+
   @Get('stock')
   @RequirePermissions('reports.inventory')
   stock(@Ctx() ctx: AuthContext, @Query(new ZodPipe(stockQuery)) q: z.infer<typeof stockQuery>) {

@@ -137,12 +137,12 @@ body {
   background-image: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 4px);
 }
 
-/* Light/dark switch: the new appearance is revealed by a growing circle
-   (see useThemeSwitch). Turn off the default cross-fade so the reveal is crisp. */
+/* Light/dark switch: the whole screen fades softly from one appearance to the
+   other (see useThemeSwitch). */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
+  animation-duration: 450ms;
+  animation-timing-function: ease-in-out;
 }
 .theme-switching *,
 .theme-switching *::before,

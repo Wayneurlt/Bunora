@@ -1,8 +1,7 @@
 /**
- * Switches between light and dark appearance with a circular reveal that
- * grows from the control that was clicked. Uses the View Transitions API;
- * browsers without it, and people who prefer reduced motion, get an
- * instant switch.
+ * Switches between light and dark appearance with a soft fade of the whole
+ * screen. Uses the View Transitions API; browsers without it, and people
+ * who prefer reduced motion, get an instant switch.
  */
 export function useThemeSwitch() {
   const colorMode = useColorMode();
@@ -16,7 +15,8 @@ export function useThemeSwitch() {
     root.classList.toggle('light', mode === 'light');
   };
 
-  const setMode = (mode: 'light' | 'dark', event?: Event) => {
+  // The event argument is accepted so callers need not change; a fade has no origin point.
+  const setMode = (mode: 'light' | 'dark', _event?: Event) => {
     if (colorMode.value === mode) return;
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -25,34 +25,13 @@ export function useThemeSwitch() {
       return;
     }
 
-    // Start from the click point, or from the clicked element's centre
-    // (keyboard and menu selections have no pointer coordinates).
-    let x = window.innerWidth / 2;
-    let y = window.innerHeight / 2;
-    if (event instanceof MouseEvent && (event.clientX || event.clientY)) {
-      x = event.clientX;
-      y = event.clientY;
-    } else if (event?.currentTarget instanceof Element) {
-      const r = event.currentTarget.getBoundingClientRect();
-      x = r.left + r.width / 2;
-      y = r.top + r.height / 2;
-    }
-    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-
-    // Stop per-element colour transitions so the revealed page is already settled.
+    // Stop per-element colour transitions so the page fades as one piece.
     const root = document.documentElement;
     root.classList.add('theme-switching');
     const transition = document.startViewTransition(async () => {
       apply(mode);
       await nextTick();
     });
-
-    transition.ready.then(() => {
-      document.documentElement.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-        { duration: 550, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' },
-      );
-    }).catch(() => {});
     transition.finished.finally(() => root.classList.remove('theme-switching'));
   };
 

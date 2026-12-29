@@ -2,7 +2,7 @@
 import { PAYMENT_METHOD_LABELS } from '@bunora/shared';
 import { METHOD_ICONS } from '~/types/sales';
 
-definePageMeta({ permissions: ['reports.sales', 'reports.inventory'] });
+definePageMeta({ permissions: ['reports.sales', 'reports.inventory', 'reports.financial'] });
 useHead({ title: 'Reports · Bunora' });
 
 interface SummaryRow { period: string; sales: number; gross: string; discounts: string; net: string; tax: string; total: string; onAccount: string; cost?: string; profit?: string; margin?: number | null }
@@ -11,6 +11,9 @@ interface ProductRow { id: string; name: string; sku: string; category: string |
 interface ByProduct { showProfit: boolean; items: ProductRow[]; totals: { revenue: string; products: number }; unsold: { id: string; name: string; sku: string; category: string | null }[] }
 interface Payments { methods: { method: string; amount: string; count: number; accounts: { name: string; amount: string; count: number }[] }[]; totals: { received: string; onAccount: string; onAccountSales: number } }
 interface StockRow { id: string; name: string; sku: string; category: string | null; unit: string; quantity: string; reorderLevel: string; status: 'ok' | 'low' | 'out'; retailValue: string; value?: string }
+interface IsAccount { id: string; code: string; name: string; amount: string; previous: string }
+interface IsTotals { revenue: string; grossProfit: string; operatingProfit: string; netProfit: string; expenses: string; grossMargin: number | null; netMargin: number | null }
+interface IncomeStatement { from: string; to: string; previous: { from: string; to: string }; sections: { key: string; label: string; total: string; previous: string; accounts: IsAccount[] }[]; totals: IsTotals; previousTotals: IsTotals }
 interface Stock { showValue: boolean; items: StockRow[]; totals: { products: number; low: number; out: number; retailValue: string; value?: string } }
 
 const session = useSessionStore();
@@ -21,6 +24,7 @@ const api = useApi();
 const tabs = computed(() => [
   ...(session.can('reports.sales') ? [{ label: 'Sales', value: 'sales', icon: 'i-lucide-chart-column' }, { label: 'Products', value: 'products', icon: 'i-lucide-package' }] : []),
   ...(session.can('reports.management') ? [{ label: 'Profit', value: 'profit', icon: 'i-lucide-trending-up' }] : []),
+  ...(session.can('reports.financial') ? [{ label: 'Income statement', value: 'income', icon: 'i-lucide-file-spreadsheet' }] : []),
   ...(session.can('reports.sales') ? [{ label: 'Payments', value: 'payments', icon: 'i-lucide-wallet' }] : []),
   ...(session.can('reports.inventory') ? [{ label: 'Stock', value: 'stock', icon: 'i-lucide-boxes' }] : []),
 ]);
@@ -88,6 +92,27 @@ const { data: payments, status: paymentsStatus, error: paymentsError } = useAsyn
   () => (validRange.value && tab.value === 'payments' ? api<Payments>('/reports/payments', { query: rangeQuery.value }) : Promise.resolve(null)),
   { watch: [paymentsKey, tab] },
 );
+const incomeKey = computed(() => `rep-is-${JSON.stringify(rangeQuery.value)}`);
+const { data: income, status: incomeStatus, error: incomeError } = useAsyncData(
+  () => incomeKey.value,
+  () => (validRange.value && tab.value === 'income' ? api<IncomeStatement>('/reports/income-statement', { query: rangeQuery.value }) : Promise.resolve(null)),
+  { watch: [incomeKey, tab] },
+);
+const incomeSection = (key: string) => income.value?.sections.find((s) => s.key === key);
+/** Subtotal rows shown after a section: [label, key in totals]. */
+const incomeSubtotals: Record<string, [string, keyof IsTotals][]> = {
+  costOfSales: [['Gross profit', 'grossProfit']],
+  operatingExpenses: [['Operating profit', 'operatingProfit']],
+};
+const visibleSections = computed(() => (income.value?.sections ?? []).filter((s) => s.accounts.length || s.key === 'revenue' || s.key === 'costOfSales' || s.key === 'operatingExpenses'));
+const previousLabel = computed(() => (income.value ? (income.value.previous.from === income.value.previous.to ? formatDate(income.value.previous.from, { day: 'numeric', month: 'short' }) : `${formatDate(income.value.previous.from, { day: 'numeric', month: 'short' })} – ${formatDate(income.value.previous.to, { day: 'numeric', month: 'short', year: 'numeric' })}`) : 'Previous period'));
+/** Change against the previous period, e.g. "+12.5%"; a dash when there is nothing to compare with. */
+function change(cur: string, prev: string) {
+  const c = Number(cur), p = Number(prev);
+  if (!p) return '—';
+  const v = ((c - p) / Math.abs(p)) * 100;
+  return `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+}
 const stockStatus = ref<'all' | 'low' | 'out'>('all');
 const { data: stock, status: stockLoad, error: stockError } = useAsyncData(
   () => `rep-stock-${session.branchId}`,
@@ -95,7 +120,7 @@ const { data: stock, status: stockLoad, error: stockError } = useAsyncData(
   { watch: [tab, () => session.branchId] },
 );
 const stockRows = computed(() => (stock.value?.items ?? []).filter((r) => stockStatus.value === 'all' || (stockStatus.value === 'low' ? r.status === 'low' : r.status === 'out')));
-const loadError = computed(() => summaryError.value ?? productsError.value ?? paymentsError.value ?? stockError.value);
+const loadError = computed(() => summaryError.value ?? productsError.value ?? paymentsError.value ?? incomeError.value ?? stockError.value);
 
 function periodLabelFor(p: string, short = false) {
   if (effectiveGroup.value === 'month') return formatDate(p, short ? { month: 'short' } : { month: 'long', year: 'numeric' });
@@ -122,6 +147,16 @@ function exportCsv() {
     rows = [['Period', 'Net sales', 'Cost of goods', 'Gross profit', 'Margin %'], ...summary.value.items.map((r) => [periodLabelFor(r.period), r.net, r.cost, r.profit, r.margin ?? ''])];
   } else if (tab.value === 'payments' && payments.value) {
     rows = [['Method', 'Account', 'Payments', 'Amount'], ...payments.value.methods.flatMap((m) => m.accounts.map((a) => [PAYMENT_METHOD_LABELS[m.method] ?? m.method, a.name, a.count, a.amount]))];
+  } else if (tab.value === 'income' && income.value) {
+    const t = income.value.totals, pt = income.value.previousTotals;
+    rows = [['Income statement', `${from.value} to ${to.value}`, `${income.value.previous.from} to ${income.value.previous.to}`]];
+    for (const sec of visibleSections.value) {
+      rows.push([sec.label]);
+      for (const a of sec.accounts) rows.push([`  ${a.code} ${a.name}`, a.amount, a.previous]);
+      rows.push([`Total ${sec.label.toLowerCase()}`, sec.total, sec.previous]);
+      for (const [label, key] of incomeSubtotals[sec.key] ?? []) rows.push([label, t[key] as string, pt[key] as string]);
+    }
+    rows.push(['Net profit', t.netProfit, pt.netProfit]);
   } else if (tab.value === 'stock' && stock.value) {
     rows = [['Product', 'SKU', 'Category', 'On hand', 'Unit', 'Reorder level', 'Status', 'Value at retail', ...(stock.value.showValue ? ['Value at cost'] : [])], ...stockRows.value.map((r) => [r.name, r.sku, r.category, r.quantity, r.unit, r.reorderLevel, r.status, r.retailValue, ...(stock.value!.showValue ? [r.value] : [])])];
   }
@@ -133,7 +168,7 @@ const canExport = computed(() => session.can('reports.export'));
 <template>
   <AppPage>
     <template #header>
-      <PageHeader title="Reports" :description="`${branchLabel}${tab === 'stock' ? ' · stock on hand now' : ` · ${periodLabel}`}. Figures come from recorded sales and stock, by the day each sale happened.`">
+      <PageHeader title="Reports" :description="`${branchLabel}${tab === 'stock' ? ' · stock on hand now' : ` · ${periodLabel}`}. ${tab === 'income' ? 'Figures come from the posted books.' : 'Figures come from recorded sales and stock, by the day each sale happened.'}`">
         <template #right>
           <UButton v-if="canExport" color="neutral" variant="outline" class="bg-default" icon="i-lucide-download" label="Export CSV" @click="exportCsv" />
         </template>
@@ -330,6 +365,68 @@ const canExport = computed(() => session.can('reports.export'));
           </section>
         </div>
         <p class="px-1 text-xs text-muted">Gross profit is net sales minus the cost of the stock sold, at the cost recorded when it left the shelf. Expenses are not deducted.</p>
+      </template>
+
+      <!-- Income statement -->
+      <template v-else-if="tab === 'income'">
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+          <StatTile label="Revenue" :value="formatMoney(income?.totals.revenue ?? 0)" icon="i-lucide-banknote" hint="Net sales, excluding VAT" :loading="loading(incomeStatus, income)" />
+          <StatTile label="Gross profit" :value="formatMoney(income?.totals.grossProfit ?? 0)" icon="i-lucide-trending-up" :tone="Number(income?.totals.grossProfit ?? 0) < 0 ? 'critical' : 'default'" :hint="`Gross margin ${pct(income?.totals.grossMargin)}`" :loading="loading(incomeStatus, income)" />
+          <StatTile label="Costs and expenses" :value="formatMoney(income?.totals.expenses ?? 0)" icon="i-lucide-receipt" hint="Cost of sales and expenses" :loading="loading(incomeStatus, income)" />
+          <StatTile :label="Number(income?.totals.netProfit ?? 0) < 0 ? 'Net loss' : 'Net profit'" :value="formatMoney(income?.totals.netProfit ?? 0)" icon="i-lucide-scale" :tone="Number(income?.totals.netProfit ?? 0) < 0 ? 'critical' : 'good'" :hint="`Net margin ${pct(income?.totals.netMargin)}`" :loading="loading(incomeStatus, income)" />
+        </div>
+        <section class="bunora-card overflow-hidden">
+          <div class="px-5 sm:px-6 py-4">
+            <h2 class="font-semibold text-highlighted">Income statement</h2>
+            <p class="text-sm text-muted">{{ session.me?.business?.name }} · {{ branchLabel }} · {{ periodLabel }}</p>
+          </div>
+          <div v-if="loading(incomeStatus, income)" class="p-6 space-y-3"><USkeleton v-for="i in 8" :key="i" class="h-8 rounded-lg" /></div>
+          <div v-else-if="income" class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left text-muted border-y border-default">
+                  <th scope="col" class="font-medium px-5 sm:px-6 py-2.5">Account</th>
+                  <th scope="col" class="font-medium px-3 py-2.5 text-right whitespace-nowrap">This period</th>
+                  <th scope="col" class="font-medium px-3 py-2.5 text-right whitespace-nowrap hidden sm:table-cell">{{ previousLabel }}</th>
+                  <th scope="col" class="font-medium px-5 sm:px-6 py-2.5 text-right hidden md:table-cell">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="sec in visibleSections" :key="sec.key">
+                  <tr><th scope="rowgroup" colspan="4" class="text-left font-semibold text-highlighted px-5 sm:px-6 pt-5 pb-1.5">{{ sec.label }}</th></tr>
+                  <tr v-if="!sec.accounts.length"><td colspan="4" class="px-5 sm:px-6 py-2 pl-9 sm:pl-10 text-muted">Nothing posted</td></tr>
+                  <tr v-for="a in sec.accounts" :key="a.id">
+                    <td class="px-5 sm:px-6 py-2 pl-9 sm:pl-10"><span class="font-mono text-xs text-muted mr-2">{{ a.code }}</span>{{ a.name }}</td>
+                    <td class="px-3 py-2 text-right tabular">{{ formatMoney(a.amount) }}</td>
+                    <td class="px-3 py-2 text-right tabular text-muted hidden sm:table-cell">{{ formatMoney(a.previous) }}</td>
+                    <td class="px-5 sm:px-6 py-2 text-right tabular text-muted hidden md:table-cell">{{ change(a.amount, a.previous) }}</td>
+                  </tr>
+                  <tr class="border-t border-default font-medium text-highlighted">
+                    <td class="px-5 sm:px-6 py-2.5">Total {{ sec.label.toLowerCase() }}</td>
+                    <td class="px-3 py-2.5 text-right tabular">{{ formatMoney(sec.total) }}</td>
+                    <td class="px-3 py-2.5 text-right tabular text-muted hidden sm:table-cell">{{ formatMoney(sec.previous) }}</td>
+                    <td class="px-5 sm:px-6 py-2.5 text-right tabular text-muted hidden md:table-cell">{{ change(sec.total, sec.previous) }}</td>
+                  </tr>
+                  <tr v-for="[label, key] in incomeSubtotals[sec.key] ?? []" :key="key" class="bg-elevated/50 font-semibold text-highlighted">
+                    <td class="px-5 sm:px-6 py-3">{{ label }}</td>
+                    <td class="px-3 py-3 text-right tabular" :class="Number(income.totals[key]) < 0 ? 'text-rose-600' : ''">{{ formatMoney(income.totals[key] as string) }}</td>
+                    <td class="px-3 py-3 text-right tabular text-muted hidden sm:table-cell">{{ formatMoney(income.previousTotals[key] as string) }}</td>
+                    <td class="px-5 sm:px-6 py-3 text-right tabular text-muted font-normal hidden md:table-cell">{{ change(income.totals[key] as string, income.previousTotals[key] as string) }}</td>
+                  </tr>
+                </template>
+              </tbody>
+              <tfoot>
+                <tr class="border-t-2 border-default text-base font-semibold text-highlighted">
+                  <td class="px-5 sm:px-6 py-4">{{ Number(income.totals.netProfit) < 0 ? 'Net loss' : 'Net profit' }}</td>
+                  <td class="px-3 py-4 text-right tabular" :class="Number(income.totals.netProfit) < 0 ? 'text-rose-600' : ''">{{ formatMoney(income.totals.netProfit) }}</td>
+                  <td class="px-3 py-4 text-right tabular text-muted hidden sm:table-cell">{{ formatMoney(income.previousTotals.netProfit) }}</td>
+                  <td class="px-5 sm:px-6 py-4 text-right tabular text-muted font-normal text-sm hidden md:table-cell">{{ change(income.totals.netProfit, income.previousTotals.netProfit) }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+        <p class="px-1 text-xs text-muted">Read from posted journals on income and expense accounts, by journal date. Revenue excludes VAT; returns and discounts reduce it. Compared with the {{ days === 1 ? 'day' : `${days} days` }} just before. With one branch chosen, business-wide entries are left out.</p>
       </template>
 
       <!-- Payments -->

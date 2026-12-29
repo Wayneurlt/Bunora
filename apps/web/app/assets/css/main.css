@@ -136,3 +136,16 @@ body {
 .bunora-stripes {
   background-image: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 4px);
 }
+
+/* Light/dark switch: the new appearance is revealed by a growing circle
+   (see useThemeSwitch). Turn off the default cross-fade so the reveal is crisp. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}

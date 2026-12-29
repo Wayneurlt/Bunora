@@ -2,15 +2,13 @@
 import type { CommandPaletteItem, DropdownMenuItem } from '@nuxt/ui';
 
 const session = useSessionStore();
-const colorMode = useColorMode();
 const router = useRouter();
 const { modules, active, searchGroups, firstPage } = useNavigation();
 
 const me = computed(() => session.me!);
 const business = computed(() => me.value.business);
 const logoUrl = computed(() => (business.value?.hasLogo ? `/api/business/logo?v=${session.logoVersion}` : undefined));
-const isDark = computed(() => colorMode.value === 'dark');
-const setMode = (mode: 'light' | 'dark') => { colorMode.preference = mode; };
+const { isDark, setMode } = useThemeSwitch();
 
 const greeting = computed(() => {
   const h = Number(new Intl.DateTimeFormat('en-KE', { hour: 'numeric', hourCycle: 'h23', timeZone: business.value?.timezone ?? 'Africa/Nairobi' }).format(new Date()));
@@ -39,7 +37,7 @@ const userMenu = computed<DropdownMenuItem[][]>(() => [
   [
     { label: 'Search', icon: 'i-lucide-search', kbds: ['meta', 'k'], onSelect: () => { searchOpen.value = true; } },
     { label: 'My account', icon: 'i-lucide-circle-user', to: '/account' },
-    { label: isDark.value ? 'Light appearance' : 'Dark appearance', icon: isDark.value ? 'i-lucide-sun' : 'i-lucide-moon', onSelect: () => setMode(isDark.value ? 'light' : 'dark') },
+    { label: isDark.value ? 'Light appearance' : 'Dark appearance', icon: isDark.value ? 'i-lucide-sun' : 'i-lucide-moon', onSelect: (e: Event) => setMode(isDark.value ? 'light' : 'dark', e) },
   ],
   [{ label: 'Sign out', icon: 'i-lucide-log-out', color: 'error' as const, onSelect: () => session.logout() }],
 ]);
@@ -165,8 +163,8 @@ watch(() => route.fullPath, () => { mobileOpen.value = false; });
             </button>
           </UTooltip>
           <div class="flex gap-1" :class="expanded ? 'ml-auto' : 'flex-col'" role="group" aria-label="Appearance">
-            <button type="button" class="size-11 grid place-items-center rounded-full transition-colors" :class="!isDark ? 'bg-inverted text-inverted' : 'text-muted hover:text-highlighted'" aria-label="Light appearance" :aria-pressed="!isDark" @click="setMode('light')"><UIcon name="i-lucide-sun" class="size-5" /></button>
-            <button type="button" class="size-11 grid place-items-center rounded-full transition-colors" :class="isDark ? 'bg-inverted text-inverted' : 'text-muted hover:text-highlighted'" aria-label="Dark appearance" :aria-pressed="isDark" @click="setMode('dark')"><UIcon name="i-lucide-moon" class="size-5" /></button>
+            <button type="button" class="size-11 grid place-items-center rounded-full transition-colors" :class="!isDark ? 'bg-inverted text-inverted' : 'text-muted hover:text-highlighted'" aria-label="Light appearance" :aria-pressed="!isDark" @click="setMode('light', $event)"><UIcon name="i-lucide-sun" class="size-5" /></button>
+            <button type="button" class="size-11 grid place-items-center rounded-full transition-colors" :class="isDark ? 'bg-inverted text-inverted' : 'text-muted hover:text-highlighted'" aria-label="Dark appearance" :aria-pressed="isDark" @click="setMode('dark', $event)"><UIcon name="i-lucide-moon" class="size-5" /></button>
           </div>
         </div>
 
@@ -242,8 +240,8 @@ watch(() => route.fullPath, () => { mobileOpen.value = false; });
             </NuxtLink>
           </div>
           <div class="flex gap-2">
-            <UButton :color="isDark ? 'neutral' : 'primary'" :variant="isDark ? 'ghost' : 'soft'" icon="i-lucide-sun" label="Light" @click="setMode('light')" />
-            <UButton :color="isDark ? 'primary' : 'neutral'" :variant="isDark ? 'soft' : 'ghost'" icon="i-lucide-moon" label="Dark" @click="setMode('dark')" />
+            <UButton :color="isDark ? 'neutral' : 'primary'" :variant="isDark ? 'ghost' : 'soft'" icon="i-lucide-sun" label="Light" @click="setMode('light', $event)" />
+            <UButton :color="isDark ? 'primary' : 'neutral'" :variant="isDark ? 'soft' : 'ghost'" icon="i-lucide-moon" label="Dark" @click="setMode('dark', $event)" />
           </div>
         </div>
       </template>

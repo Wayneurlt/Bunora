@@ -18,6 +18,8 @@ export interface CashDay {
   takings: { method: string; amount: string }[];
   /** Cash paid to suppliers from the till that day. */
   paidOut: string;
+  paidSuppliers: string;
+  paidExpenses: string;
   count: { id: string; countedCash: string; variance: string; notes: string | null; countedBy: string | null; createdAt: string } | null;
 }
 export interface CashCountRow {

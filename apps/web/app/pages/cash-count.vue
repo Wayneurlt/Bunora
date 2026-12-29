@@ -86,7 +86,8 @@ const varianceText = (v: string | number) => (Number(v) === 0 ? 'Balanced' : `${
           <div class="mt-5 grid grid-cols-2 lg:grid-cols-3 gap-3">
             <div class="rounded-xl bg-elevated/60 px-4 py-3"><p class="text-xs text-muted">Sales recorded</p><p class="mt-1 font-semibold tabular text-highlighted">{{ day.salesCount }} · {{ formatMoney(day.salesTotal) }}</p></div>
             <div class="rounded-xl bg-elevated/60 px-4 py-3"><p class="text-xs text-muted">On customer accounts</p><p class="mt-1 font-semibold tabular text-highlighted">{{ formatMoney(day.onAccount) }}</p></div>
-            <div v-if="Number(day.paidOut) > 0" class="rounded-xl bg-elevated/60 px-4 py-3"><p class="text-xs text-muted">Paid to suppliers from the till</p><p class="mt-1 font-semibold tabular text-highlighted">− {{ formatMoney(day.paidOut) }}</p></div>
+            <div v-if="Number(day.paidSuppliers) > 0" class="rounded-xl bg-elevated/60 px-4 py-3"><p class="text-xs text-muted">Paid to suppliers from the till</p><p class="mt-1 font-semibold tabular text-highlighted">− {{ formatMoney(day.paidSuppliers) }}</p></div>
+            <div v-if="Number(day.paidExpenses) > 0" class="rounded-xl bg-elevated/60 px-4 py-3"><p class="text-xs text-muted">Expenses paid from the till</p><p class="mt-1 font-semibold tabular text-highlighted">− {{ formatMoney(day.paidExpenses) }}</p></div>
             <div class="rounded-xl bg-primary/10 px-4 py-3 col-span-2 lg:col-span-1"><p class="text-xs text-primary">Cash expected</p><p class="mt-1 text-lg font-semibold tabular text-highlighted">{{ formatMoney(day.expectedCash) }}</p></div>
           </div>
           <h3 class="mt-6 text-sm font-medium text-highlighted">Takings by method</h3>

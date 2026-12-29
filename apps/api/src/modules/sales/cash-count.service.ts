@@ -42,15 +42,19 @@ export class CashCountService {
     const range = localRange(ymd, ymd, ctx.timezone);
     const saleWhere: Prisma.SaleWhereInput = { businessId: ctx.businessId, branchId, status: 'COMPLETED', saleDate: range };
     const tills = await db.moneyAccount.findMany({ where: { businessId: ctx.businessId, branchId, type: 'TILL' }, select: { id: true } });
-    const [sales, byMethod, count, paidOut] = await Promise.all([
+    const [sales, byMethod, count, paidOut, expensesPaid] = await Promise.all([
       db.sale.aggregate({ where: saleWhere, _sum: { total: true, amountDue: true }, _count: true }),
       db.customerPayment.groupBy({ by: ['method'], where: { businessId: ctx.businessId, allocations: { some: { sale: saleWhere } } }, _sum: { amount: true } }),
       db.cashCount.findUnique({ where: { branchId_date: { branchId, date: dateOnly(ymd) } } }),
       // Suppliers paid in cash from the till that day (recorded when receiving stock).
       db.supplierPayment.aggregate({ where: { businessId: ctx.businessId, status: 'POSTED', paidAt: dateOnly(ymd), moneyAccountId: { in: tills.map((t) => t.id) } }, _sum: { amount: true } }),
+      // Expenses paid in cash from the till that day.
+      db.expense.aggregate({ where: { businessId: ctx.businessId, status: 'POSTED', expenseDate: dateOnly(ymd), moneyAccountId: { in: tills.map((t) => t.id) } }, _sum: { total: true } }),
     ]);
     const cashTaken = money(dec(byMethod.find((m) => m.method === 'CASH')?._sum.amount));
-    const paidOutCash = money(dec(paidOut._sum.amount));
+    const paidSuppliers = money(dec(paidOut._sum.amount));
+    const paidExpenses = money(dec(expensesPaid._sum.total));
+    const paidOutCash = paidSuppliers.plus(paidExpenses);
     const expected = cashTaken.minus(paidOutCash);
     const counter = count ? await db.user.findUnique({ where: { id: count.countedById }, select: { fullName: true } }) : null;
     return {
@@ -60,6 +64,8 @@ export class CashCountService {
       onAccount: toMoneyString(sales._sum.amountDue),
       takings: byMethod.map((m) => ({ method: m.method, amount: toMoneyString(m._sum.amount) })),
       paidOut: toMoneyString(paidOutCash),
+      paidSuppliers: toMoneyString(paidSuppliers),
+      paidExpenses: toMoneyString(paidExpenses),
       expectedCash: toMoneyString(count ? count.expectedCash : expected),
       count: count && {
         id: count.id, countedCash: toMoneyString(count.countedCash), variance: toMoneyString(count.variance),
@@ -104,7 +110,10 @@ export class CashCountService {
         description: `Cash count for ${day.branch.name} on ${input.date}`, createdById: ctx.userId, approvedById: ctx.userId,
         lines: [
           { account: { systemKey: 'cash' }, debit: counted, description: 'Cash counted, to safe' },
-          { account: { id: till.accountId }, credit: expected, description: 'Cash from the day\u2019s sales' },
+          // Clears the till for the day. More paid out than taken in leaves it overdrawn, which is then a debit.
+          expected.gte(0)
+            ? { account: { id: till.accountId }, credit: expected, description: 'Cash from the day\u2019s sales' }
+            : { account: { id: till.accountId }, debit: expected.negated(), description: 'Paid out beyond the day\u2019s cash sales' },
           variance.gt(0)
             ? { account: { systemKey: 'cash_over_short' }, credit: variance, description: 'Cash over' }
             : { account: { systemKey: 'cash_over_short' }, debit: variance.negated(), description: 'Cash short' },

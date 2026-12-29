@@ -24,6 +24,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { SalesModule } from './modules/sales/sales.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { PurchasingModule } from './modules/purchasing/purchasing.module';
+import { ExpensesModule } from './modules/expenses/expenses.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { PurchasingModule } from './modules/purchasing/purchasing.module';
     NotificationsModule,
     SalesModule,
     PurchasingModule,
+    ExpensesModule,
     ReportsModule,
   ],
   controllers: [HealthController],

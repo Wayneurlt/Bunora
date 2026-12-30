@@ -29,36 +29,39 @@ async function onSubmit(event: FormSubmitEvent<z.output<typeof loginSchema>>) {
 </script>
 
 <template>
-  <div class="w-full max-w-[26rem]">
-    <div class="bunora-card p-7 sm:p-9">
-      <div class="space-y-1.5 mb-7">
-        <h1 class="text-2xl font-semibold tracking-tight text-highlighted">Sign in</h1>
-        <p class="text-sm text-muted">Welcome back. Enter your work email and password.</p>
+  <div class="w-full max-w-[28rem]">
+    <div class="bunora-card p-6 sm:p-9">
+      <div class="mb-7">
+        <span class="inline-grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary mb-5"><UIcon name="i-lucide-log-in" class="size-6" /></span>
+        <h1 class="text-2xl sm:text-[1.7rem] font-semibold tracking-tight text-highlighted">Welcome back</h1>
+        <p class="mt-1.5 text-sm text-muted">Sign in with your work email and password.</p>
       </div>
 
       <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="error" class="mb-5" />
 
-      <UForm :schema="loginSchema" :state="state" class="space-y-4" @submit="onSubmit">
+      <UForm :schema="loginSchema" :state="state" class="space-y-5" @submit="onSubmit">
         <UFormField label="Email" name="email" required>
-          <UInput v-model="state.email" type="email" size="lg" autocomplete="username" placeholder="you@business.co.ke" autofocus class="w-full" />
+          <UInput v-model="state.email" type="email" size="xl" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="you@business.co.ke" icon="i-lucide-mail" class="w-full" />
         </UFormField>
-        <UFormField label="Password" name="password" required>
-          <PasswordInput v-model="state.password" size="lg" autocomplete="current-password" placeholder="Your password" />
+        <UFormField name="password" required>
+          <template #label>Password</template>
+          <template #hint>
+            <UPopover :content="{ side: 'top' }">
+              <button type="button" class="text-sm text-primary hover:underline">Forgot it?</button>
+              <template #content>
+                <p class="max-w-64 p-3 text-sm text-muted">Ask your business owner or a manager to reset it from the Employees page.</p>
+              </template>
+            </UPopover>
+          </template>
+          <PasswordInput v-model="state.password" size="xl" autocomplete="current-password" placeholder="Your password" />
         </UFormField>
-        <UButton type="submit" block size="lg" :loading="submitting" label="Sign in" class="mt-2" />
+        <UButton type="submit" block size="xl" :loading="submitting" label="Sign in" class="mt-1 justify-center" />
       </UForm>
 
-      <UPopover :content="{ side: 'top' }">
-        <button type="button" class="mt-4 w-full text-center text-sm text-muted hover:text-highlighted">Forgot your password?</button>
-        <template #content>
-          <p class="max-w-64 p-3 text-sm text-muted">Ask your business owner or a manager to reset it from the Employees page.</p>
-        </template>
-      </UPopover>
+      <div class="mt-7 pt-6 border-t border-default text-center text-sm text-muted">
+        New to Bunora?
+        <NuxtLink to="/register" class="font-medium text-primary hover:underline">Set up your business</NuxtLink>
+      </div>
     </div>
-
-    <p class="mt-6 text-center text-sm text-muted">
-      New to Bunora?
-      <NuxtLink to="/register" class="font-medium text-primary hover:underline">Set up your business</NuxtLink>
-    </p>
   </div>
 </template>

@@ -104,20 +104,30 @@ const review = computed(() => [
 </script>
 
 <template>
-  <div class="w-full max-w-2xl space-y-8">
+  <div class="w-full max-w-2xl space-y-5 sm:space-y-7">
     <template v-if="!created">
-      <div class="space-y-2">
-        <h1 class="text-2xl font-bold tracking-tight text-highlighted">Set up your business</h1>
+      <div class="space-y-1.5">
+        <h1 class="text-2xl sm:text-[1.7rem] font-semibold tracking-tight text-highlighted">Set up your business</h1>
         <p class="text-sm text-muted">Five short steps. We create your branches, roles, chart of accounts and tax setup for you.</p>
       </div>
 
-      <UStepper v-model="step" :items="steps" size="sm" disabled class="w-full" />
+      <!-- Phones: a compact progress bar instead of five squeezed step labels. -->
+      <div class="md:hidden">
+        <div class="flex items-center justify-between gap-3 text-sm">
+          <span class="flex items-center gap-2 font-medium text-highlighted"><UIcon :name="steps[step]!.icon!" class="size-4 text-primary" />{{ steps[step]!.title }}<span class="font-normal text-muted">· {{ steps[step]!.description }}</span></span>
+          <span class="shrink-0 text-muted tabular">Step {{ step + 1 }} of {{ steps.length }}</span>
+        </div>
+        <div class="mt-2.5 grid grid-cols-5 gap-1.5" role="progressbar" :aria-valuenow="step + 1" aria-valuemin="1" :aria-valuemax="steps.length" :aria-label="`Step ${step + 1} of ${steps.length}`">
+          <span v-for="(_, i) in steps" :key="i" class="h-1.5 rounded-full transition-colors" :class="i <= step ? 'bg-primary' : 'bg-accented'" />
+        </div>
+      </div>
+      <UStepper v-model="step" :items="steps" size="sm" disabled class="w-full hidden md:block" />
 
-      <UCard>
+      <div class="bunora-card p-5 sm:p-7">
         <!-- Step 1: owner -->
         <UForm v-if="step === 0" ref="f0" :schema="ownerAccountSchema" :state="state.owner" class="grid gap-5 sm:grid-cols-2" @submit="next">
           <UFormField label="Full name" name="fullName" required class="sm:col-span-2">
-            <UInput v-model="state.owner.fullName" autocomplete="name" placeholder="e.g. Achieng Odhiambo" class="w-full" autofocus />
+            <UInput v-model="state.owner.fullName" autocomplete="name" placeholder="e.g. Achieng Odhiambo" class="w-full" />
           </UFormField>
           <UFormField label="Email" name="email" required help="You will sign in with this email.">
             <UInput v-model="state.owner.email" type="email" autocomplete="email" class="w-full" />
@@ -128,16 +138,16 @@ const review = computed(() => [
           <UFormField label="Password" name="password" required help="At least 8 characters with letters and numbers." class="sm:col-span-2">
             <PasswordInput v-model="state.owner.password" autocomplete="new-password" />
           </UFormField>
-          <div class="sm:col-span-2 flex justify-between gap-3 pt-2">
-            <UButton to="/login" color="neutral" variant="ghost" label="I already have an account" />
-            <UButton type="submit" label="Continue" trailing-icon="i-lucide-arrow-right" />
+          <div class="sm:col-span-2 flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between sm:gap-3">
+            <UButton to="/login" color="neutral" variant="ghost" label="I already have an account" class="justify-center" />
+            <UButton type="submit" size="lg" label="Continue" trailing-icon="i-lucide-arrow-right" class="justify-center" />
           </div>
         </UForm>
 
         <!-- Step 2: business profile -->
         <UForm v-else-if="step === 1" ref="f1" :schema="profileStep" :state="state.business" class="grid gap-5 sm:grid-cols-2" @submit="next">
           <UFormField label="Trading name" name="name" required>
-            <UInput v-model="state.business.name" placeholder="e.g. Mwangaza Traders" class="w-full" autofocus />
+            <UInput v-model="state.business.name" placeholder="e.g. Mwangaza Traders" class="w-full" />
           </UFormField>
           <UFormField label="Business type" name="businessType" required>
             <USelect v-model="state.business.businessType" :items="businessTypeItems" value-key="value" class="w-full" />
@@ -160,9 +170,9 @@ const review = computed(() => [
           <UFormField label="Business email" name="email" required help="Printed on invoices and receipts.">
             <UInput v-model="state.business.email" type="email" class="w-full" />
           </UFormField>
-          <div class="sm:col-span-2 flex justify-between gap-3 pt-2">
-            <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" label="Back" @click="back" />
-            <UButton type="submit" label="Continue" trailing-icon="i-lucide-arrow-right" />
+          <div class="sm:col-span-2 flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between sm:gap-3">
+            <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" label="Back" class="justify-center" @click="back" />
+            <UButton type="submit" size="lg" label="Continue" trailing-icon="i-lucide-arrow-right" class="justify-center" />
           </div>
         </UForm>
 
@@ -187,16 +197,16 @@ const review = computed(() => [
             <USelect v-model="state.business.financialYearStartMonth" :items="monthItems" value-key="value" class="w-full" />
           </UFormField>
           <UAlert class="sm:col-span-2" color="neutral" variant="subtle" icon="i-lucide-info" description="Bunora records invoices and tax summaries for your records. It is not yet connected to KRA eTIMS — confirm tax rates with your tax adviser before relying on them for filing." />
-          <div class="sm:col-span-2 flex justify-between gap-3 pt-2">
-            <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" label="Back" @click="back" />
-            <UButton type="submit" label="Continue" trailing-icon="i-lucide-arrow-right" />
+          <div class="sm:col-span-2 flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between sm:gap-3">
+            <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" label="Back" class="justify-center" @click="back" />
+            <UButton type="submit" size="lg" label="Continue" trailing-icon="i-lucide-arrow-right" class="justify-center" />
           </div>
         </UForm>
 
         <!-- Step 4: branch -->
         <UForm v-else-if="step === 3" ref="f3" :schema="primaryBranchSchema" :state="state.branch" class="grid gap-5 sm:grid-cols-2" @submit="next">
           <UFormField label="Branch name" name="name" required>
-            <UInput v-model="state.branch.name" placeholder="e.g. Nakuru Main" class="w-full" autofocus />
+            <UInput v-model="state.branch.name" placeholder="e.g. Nakuru Main" class="w-full" />
           </UFormField>
           <UFormField label="Branch code" name="code" required help="Short code used on documents, e.g. NKR.">
             <UInput v-model="state.branch.code" class="w-full uppercase font-mono" maxlength="12" />
@@ -207,26 +217,26 @@ const review = computed(() => [
           <p class="sm:col-span-2 text-sm text-muted">
             We'll create a <strong class="text-default">shop floor</strong> and a <strong class="text-default">store room</strong> for this branch, plus a till, cash safe and petty cash account. You can add more branches and warehouses later.
           </p>
-          <div class="sm:col-span-2 flex justify-between gap-3 pt-2">
-            <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" label="Back" @click="back" />
-            <UButton type="submit" label="Review" trailing-icon="i-lucide-arrow-right" />
+          <div class="sm:col-span-2 flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between sm:gap-3">
+            <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" label="Back" class="justify-center" @click="back" />
+            <UButton type="submit" size="lg" label="Review" trailing-icon="i-lucide-arrow-right" class="justify-center" />
           </div>
         </UForm>
 
         <!-- Step 5: review -->
         <div v-else class="space-y-6">
           <dl class="divide-y divide-default">
-            <div v-for="r in review" :key="r.label" class="grid sm:grid-cols-3 gap-1 py-3">
+            <div v-for="r in review" :key="r.label" class="grid sm:grid-cols-3 gap-0.5 sm:gap-1 py-3 first:pt-0">
               <dt class="text-sm text-muted">{{ r.label }}</dt>
               <dd class="sm:col-span-2 text-sm font-medium text-highlighted">{{ r.value }}</dd>
             </div>
           </dl>
-          <div class="flex justify-between gap-3">
-            <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" label="Back" @click="back" />
-            <UButton :loading="submitting" icon="i-lucide-sparkles" label="Create my business" @click="create()" />
+          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between sm:gap-3">
+            <UButton color="neutral" variant="ghost" icon="i-lucide-arrow-left" label="Back" class="justify-center" @click="back" />
+            <UButton :loading="submitting" size="lg" class="justify-center" icon="i-lucide-sparkles" label="Create my business" @click="create()" />
           </div>
         </div>
-      </UCard>
+      </div>
     </template>
 
     <template v-else>
@@ -235,11 +245,11 @@ const review = computed(() => [
         <h1 class="text-2xl font-bold tracking-tight text-highlighted">Karibu, {{ state.owner.fullName.split(' ')[0] }}!</h1>
         <p class="text-sm text-muted">{{ state.business.name }} is ready. Add your logo now so it appears on receipts and invoices, or do it later in Settings.</p>
       </div>
-      <UCard>
+      <div class="bunora-card p-5 sm:p-7">
         <LogoUploader @uploaded="navigateTo('/')" />
-      </UCard>
-      <div class="flex justify-end">
-        <UButton to="/" label="Go to my dashboard" trailing-icon="i-lucide-arrow-right" />
+      </div>
+      <div class="flex sm:justify-end">
+        <UButton to="/" size="lg" label="Go to my dashboard" trailing-icon="i-lucide-arrow-right" class="w-full sm:w-auto justify-center" />
       </div>
     </template>
   </div>

@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.output
+**/.nuxt
+**/.env
+**/.env.*
+apps/api/uploads
+.vercel
+.git

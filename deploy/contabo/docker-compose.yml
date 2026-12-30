@@ -1,0 +1,35 @@
+# Bunora on the Contabo server, in /srv/bunora. Secrets live in /srv/bunora/api.env and
+# /srv/bunora/web.env on the server only (never in git). See deploy/contabo/README.md.
+name: bunora
+services:
+  api:
+    build: { context: ../.., dockerfile: deploy/contabo/Dockerfile, target: api }
+    image: bunora-api:latest
+    container_name: bunora-api
+    restart: unless-stopped
+    env_file: /srv/bunora/api.env
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      COOKIE_SECURE: "true"
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - /srv/bunora/uploads:/data/uploads
+    networks: [internal]
+
+  web:
+    build: { context: ../.., dockerfile: deploy/contabo/Dockerfile, target: web }
+    image: bunora-web:latest
+    container_name: bunora-web
+    restart: unless-stopped
+    env_file: /srv/bunora/web.env
+    environment:
+      NUXT_API_URL: http://bunora-api:3001
+    depends_on: [api]
+    # `internal` reaches the API; `bunora-edge` is how the shared nginx reaches this site.
+    networks: [internal, bunora-edge]
+
+networks:
+  internal: {}
+  bunora-edge:
+    external: true

@@ -29,8 +29,8 @@ async function onSubmit(event: FormSubmitEvent<z.output<typeof loginSchema>>) {
 </script>
 
 <template>
-  <div class="w-full max-w-[28rem]">
-    <div class="bunora-card p-6 sm:p-9">
+  <div class="w-full max-w-[26rem]">
+    <div>
       <div class="mb-7">
         <span class="inline-grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary mb-5"><UIcon name="i-lucide-log-in" class="size-6" /></span>
         <h1 class="text-2xl sm:text-[1.7rem] font-semibold tracking-tight text-highlighted">Welcome back</h1>

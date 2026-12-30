@@ -123,7 +123,7 @@ const review = computed(() => [
       </div>
       <UStepper v-model="step" :items="steps" size="sm" disabled class="w-full hidden md:block" />
 
-      <div class="bunora-card p-5 sm:p-7">
+      <div class="pt-5 sm:pt-6 border-t border-default">
         <!-- Step 1: owner -->
         <UForm v-if="step === 0" ref="f0" :schema="ownerAccountSchema" :state="state.owner" class="grid gap-5 sm:grid-cols-2" @submit="next">
           <UFormField label="Full name" name="fullName" required class="sm:col-span-2">
@@ -245,7 +245,7 @@ const review = computed(() => [
         <h1 class="text-2xl font-bold tracking-tight text-highlighted">Karibu, {{ state.owner.fullName.split(' ')[0] }}!</h1>
         <p class="text-sm text-muted">{{ state.business.name }} is ready. Add your logo now so it appears on receipts and invoices, or do it later in Settings.</p>
       </div>
-      <div class="bunora-card p-5 sm:p-7">
+      <div class="pt-5 sm:pt-6 border-t border-default">
         <LogoUploader @uploaded="navigateTo('/')" />
       </div>
       <div class="flex sm:justify-end">

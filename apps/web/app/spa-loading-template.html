@@ -1,0 +1,34 @@
+<!-- Shown by the browser before Bunora's code has loaded. AppSplash.vue draws the same screen and fades it out. -->
+<div id="bunora-splash-static" class="bunora-splash" role="status" aria-label="Loading Bunora">
+  <div class="bunora-splash__inner">
+    <svg class="bunora-splash__mark" width="88" height="88" viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="18" fill="#ffffff" />
+      <rect x="15" y="11" width="10" height="42" rx="5" fill="#1f63e0" />
+      <rect x="15" y="25" width="34" height="28" rx="12" fill="#1f63e0" />
+      <rect x="25" y="33.5" width="15" height="11" rx="4" fill="#f9a526" />
+    </svg>
+    <div class="bunora-splash__name">bunora</div>
+    <div class="bunora-splash__tag">Retail · Wholesale · Stock · Books</div>
+    <div class="bunora-splash__bar"><span></span></div>
+  </div>
+</div>
+<style>
+  .bunora-splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; color: #fff;
+    background: radial-gradient(120% 90% at 80% 0%, #2f7cf6 0%, #1f63e0 45%, #1a4fc0 100%);
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .bunora-splash__inner { display: flex; flex-direction: column; align-items: center; padding: 24px; }
+  .bunora-splash__mark { filter: drop-shadow(0 12px 30px rgb(10 30 90 / 0.35)); animation: bunora-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  .bunora-splash__name { margin-top: 22px; font-size: 44px; font-weight: 800; letter-spacing: -0.045em; line-height: 1;
+    animation: bunora-rise 0.6s 0.15s ease-out both; }
+  .bunora-splash__tag { margin-top: 12px; font-size: 13px; letter-spacing: 0.06em; color: rgb(255 255 255 / 0.75);
+    animation: bunora-rise 0.6s 0.3s ease-out both; }
+  .bunora-splash__bar { margin-top: 34px; width: 120px; height: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.2); overflow: hidden; }
+  .bunora-splash__bar span { display: block; width: 40%; height: 100%; border-radius: inherit; background: #f9a526;
+    animation: bunora-slide 1.1s ease-in-out infinite; }
+  @keyframes bunora-pop { from { opacity: 0; transform: scale(0.6) rotate(-8deg); } to { opacity: 1; transform: none; } }
+  @keyframes bunora-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes bunora-slide { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .bunora-splash *, .bunora-splash *::before { animation: none !important; }
+  }
+</style>

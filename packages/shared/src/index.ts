@@ -6,3 +6,4 @@ export * from './sales';
 export * from './pricing';
 export * from './purchasing';
 export * from './expenses';
+export * from './platform';

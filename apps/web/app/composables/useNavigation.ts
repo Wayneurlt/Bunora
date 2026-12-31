@@ -76,7 +76,13 @@ export const NAV_MODULES: NavModule[] = [
 
 const PLATFORM_MODULE: NavModule = {
   key: 'platform', label: 'Platform', icon: 'i-lucide-building-2',
-  pages: [{ label: 'Businesses', to: '/platform', icon: 'i-lucide-building-2', description: 'Business accounts on Bunora' }],
+  pages: [
+    { label: 'Overview', to: '/platform', icon: 'i-lucide-layout-dashboard', description: 'Growth and usage across Bunora' },
+    { label: 'Businesses', to: '/platform/businesses', icon: 'i-lucide-building-2', description: 'Business accounts on Bunora' },
+    { label: 'Plans & payments', to: '/platform/billing', icon: 'i-lucide-receipt', description: 'Plans, trials and payments recorded by hand' },
+    { label: 'Team & security', to: '/platform/team', icon: 'i-lucide-shield-check', description: 'Platform administrators, failed sign-ins and locked accounts' },
+    { label: 'Audit log', to: '/platform/audit', icon: 'i-lucide-scroll-text', description: 'Everything platform administrators did' },
+  ],
 };
 const ACCOUNT_MODULE: NavModule = {
   key: 'account', label: 'My account', icon: 'i-lucide-circle-user',

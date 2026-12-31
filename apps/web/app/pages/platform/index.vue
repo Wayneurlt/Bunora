@@ -1,111 +1,144 @@
 <script setup lang="ts">
-import { BUSINESS_TYPE_LABELS } from '@bunora/shared';
+import { SUBSCRIPTION_STATE_LABELS } from '@bunora/shared';
+import { SUBSCRIPTION_STATE_COLORS, type PlatformAuditRow, type PlatformBilling, type PlatformInsights, type PlatformOverview } from '~/types/platform';
+import type { Page } from '~/types/inventory';
 
 definePageMeta({ platformAdmin: true });
 useHead({ title: 'Platform · Bunora' });
 
-interface Page<T> { items: T[]; total: number; page: number; pageSize: number; pageCount: number }
-interface BusinessRow { id: string; name: string; businessType: keyof typeof BUSINESS_TYPE_LABELS; city: string; email: string; phone: string; kraPin: string | null; status: 'ACTIVE' | 'SUSPENDED'; statusReason: string | null; createdAt: string; branchCount: number; userCount: number }
-interface Overview { businesses: number; activeBusinesses: number; suspendedBusinesses: number; users: number; logins24h: number; failedLogins24h: number }
-interface ActivityRow { id: string; action: string; summary: string; createdAt: string; business: { name: string } | null }
-
-const toast = useToast();
 const api = useApi();
-const search = ref('');
-const debounced = refDebounced(search, 300);
-const page = ref(1);
-watch(debounced, () => { page.value = 1; });
-const { data: overview, refresh: refreshOverview } = useAsyncData('platform-overview', () => api<Overview>('/platform/overview'));
-const { data: list, status, refresh } = useAsyncData('platform-businesses', () => api<Page<BusinessRow>>('/platform/businesses', { query: { page: page.value, pageSize: 20, search: debounced.value || undefined } }), { watch: [page, debounced] });
-const { data: activity, refresh: refreshActivity } = useAsyncData('platform-activity', () => api<Page<ActivityRow>>('/platform/activity', { query: { pageSize: 10 } }));
+const range = ref<6 | 12 | 24>(12);
+const { data: overview } = useAsyncData('platform-overview', () => api<PlatformOverview>('/platform/overview'));
+const { data: insights, status: insightsStatus } = useAsyncData('platform-insights', () => api<PlatformInsights>('/platform/insights', { query: { months: range.value } }), { watch: [range] });
+const { data: billing } = useAsyncData('platform-billing', () => api<PlatformBilling>('/platform/billing'));
+const { data: activity } = useAsyncData('platform-activity', () => api<Page<PlatformAuditRow>>('/platform/audit', { query: { pageSize: 8 } }));
 
-const target = ref<BusinessRow | null>(null);
-const reason = ref('');
-const saving = ref(false);
-function openStatus(b: BusinessRow) { target.value = b; reason.value = ''; }
-async function applyStatus() {
-  const b = target.value;
-  if (!b || saving.value) return;
-  const suspend = b.status === 'ACTIVE';
-  saving.value = true;
-  try {
-    await api(`/platform/businesses/${b.id}/status`, { method: 'PUT', body: { status: suspend ? 'SUSPENDED' : 'ACTIVE', reason: reason.value || undefined } });
-    toast.add({ title: suspend ? `${b.name} suspended` : `${b.name} reactivated`, color: 'success' });
-    target.value = null;
-    await Promise.all([refresh(), refreshOverview(), refreshActivity()]);
-  } catch (e) {
-    toast.add({ title: 'Could not change status', description: toApiError(e).message, color: 'error' });
-  } finally {
-    saving.value = false;
-  }
-}
+const monthLabel = (ym: string, long = false) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-KE', { month: long ? 'long' : 'short', year: long ? 'numeric' : undefined, timeZone: 'UTC' });
+const newPoints = computed(() => (insights.value?.months ?? []).map((m) => ({ key: m.month, label: monthLabel(m.month), title: monthLabel(m.month, true), value: m.newBusinesses, detail: `${formatNumber(m.totalBusinesses)} in total by the end of the month` })));
+const signInPoints = computed(() => (insights.value?.months ?? []).map((m) => ({ key: m.month, label: monthLabel(m.month), title: monthLabel(m.month, true), value: m.signIns, detail: `${formatNumber(m.activeUsers)} different ${m.activeUsers === 1 ? 'person' : 'people'}` })));
+const thisMonth = computed(() => insights.value?.months.at(-1));
+
+/** Activity in the last 30 days, as parts of all businesses. */
+const usageParts = computed(() => {
+  const u = insights.value?.usage;
+  if (!u) return [];
+  return [
+    { key: 'selling', label: 'Recording sales', help: 'Recorded at least one sale', count: u.selling, swatch: 'bg-(--ui-chart-1)' },
+    { key: 'signing', label: 'Signing in only', help: 'Signed in, but no sales', count: u.signingInOnly, swatch: 'bg-(--ui-chart-2)' },
+    { key: 'idle', label: 'Idle', help: 'No sign-ins and no sales', count: u.idle, swatch: 'bg-accented' },
+    { key: 'suspended', label: 'Suspended', help: 'Cannot sign in', count: u.suspended, swatch: 'bg-accented bunora-hatch' },
+  ];
+});
+const usageTotal = computed(() => usageParts.value.reduce((s, p) => s + p.count, 0));
+const tables = reactive({ growth: false, signins: false });
 </script>
 
 <template>
   <AppPage>
     <template #header>
-      <PageHeader title="Platform administration">
+      <PageHeader title="Platform overview" description="Growth and usage across every business on Bunora.">
+        <template #right>
+          <UTabs v-model="range" :items="[{ label: '6 months', value: 6 }, { label: '12 months', value: 12 }, { label: '24 months', value: 24 }]" :content="false" size="sm" color="neutral" />
+        </template>
       </PageHeader>
     </template>
     <template #body>
-      <div class="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Businesses" :value="overview ? formatNumber(overview.businesses) : ''" :loading="!overview" icon="i-lucide-building-2" />
-        <StatTile label="Suspended" :value="overview ? formatNumber(overview.suspendedBusinesses) : ''" :loading="!overview" icon="i-lucide-ban" />
-        <StatTile label="Employee accounts" :value="overview ? formatNumber(overview.users) : ''" :loading="!overview" icon="i-lucide-users" />
-        <StatTile label="Sign-ins (24 h)" :value="overview ? formatNumber(overview.logins24h) : ''" :loading="!overview" :hint="overview ? `${formatNumber(overview.failedLogins24h)} failed` : undefined" icon="i-lucide-log-in" />
+      <div class="grid gap-3 grid-cols-2 xl:grid-cols-4">
+        <StatTile label="Businesses" icon="i-lucide-building-2" :loading="!overview" :value="overview ? formatNumber(overview.businesses) : ''" :hint="thisMonth ? `${formatNumber(thisMonth.newBusinesses)} joined this month` : undefined" />
+        <StatTile label="Employee accounts" icon="i-lucide-users" :loading="!overview" :value="overview ? formatNumber(overview.users) : ''" :hint="thisMonth ? `${formatNumber(thisMonth.activeUsers)} signed in this month` : undefined" />
+        <StatTile
+          label="Overdue subscriptions" icon="i-lucide-receipt" :loading="!billing" :value="billing ? formatNumber(billing.counts.OVERDUE) : ''"
+          :hint="billing ? `${formatNumber(billing.counts.DUE_SOON)} due within 7 days` : undefined" :tone="billing?.counts.OVERDUE ? 'critical' : 'default'"
+        />
+        <StatTile
+          label="Sign-ins (24 h)" icon="i-lucide-log-in" :loading="!overview" :value="overview ? formatNumber(overview.logins24h) : ''"
+          :hint="overview ? `${formatNumber(overview.failedLogins24h)} failed` : undefined" :tone="overview && overview.failedLogins24h >= 20 ? 'warning' : 'default'"
+        />
       </div>
 
-      <div class="grid gap-5 xl:grid-cols-[1fr_22rem] items-start">
-        <UCard :ui="{ body: 'p-0 sm:p-0', header: 'flex flex-wrap items-center gap-3 justify-between' }">
-          <template #header>
-            <h2 class="text-sm font-semibold">Businesses</h2>
-            <UInput v-model="search" icon="i-lucide-search" placeholder="Name, email or KRA PIN" class="w-full sm:w-64" aria-label="Search businesses" />
-          </template>
-          <div v-if="status === 'pending' && !list" class="p-4 space-y-3"><USkeleton v-for="i in 5" :key="i" class="h-12" /></div>
-          <UEmpty v-else-if="!list?.items.length" icon="i-lucide-building-2" title="No businesses found" class="py-12" />
-          <ul v-else class="divide-y divide-default">
-            <li v-for="b in list.items" :key="b.id" class="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div class="flex-1 min-w-56">
-                <p class="text-sm font-medium text-highlighted flex items-center gap-2">
-                  {{ b.name }}
-                  <UBadge :color="b.status === 'ACTIVE' ? 'success' : 'error'" variant="subtle" size="sm" :label="b.status === 'ACTIVE' ? 'Active' : 'Suspended'" />
-                </p>
-                <p class="text-xs text-muted">{{ BUSINESS_TYPE_LABELS[b.businessType] }} · {{ b.city }} · {{ b.email }}<template v-if="b.kraPin"> · {{ b.kraPin }}</template></p>
-                <p v-if="b.statusReason" class="text-xs text-error mt-0.5">{{ b.statusReason }}</p>
-              </div>
-              <div class="text-xs text-muted tabular">{{ b.branchCount }} branches · {{ b.userCount }} users · joined {{ formatDate(b.createdAt) }}</div>
-              <UButton :color="b.status === 'ACTIVE' ? 'error' : 'success'" variant="soft" size="sm" :label="b.status === 'ACTIVE' ? 'Suspend' : 'Reactivate'" @click="openStatus(b)" />
-            </li>
-          </ul>
-          <template v-if="list && list.pageCount > 1" #footer>
-            <div class="flex justify-end"><UPagination v-model:page="page" :total="list.total" :items-per-page="list.pageSize" /></div>
-          </template>
-        </UCard>
+      <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <SectionCard title="New businesses" icon="i-lucide-trending-up" description="Businesses that signed up each month.">
+          <template #actions><UButton color="neutral" variant="ghost" size="xs" :icon="tables.growth ? 'i-lucide-chart-column' : 'i-lucide-table'" :label="tables.growth ? 'Chart' : 'Table'" @click="tables.growth = !tables.growth" /></template>
+          <USkeleton v-if="!insights && insightsStatus === 'pending'" class="h-56" />
+          <MonthBars v-else :points="newPoints" :unit="['new business', 'new businesses']" aria-label="New businesses by month" :table="tables.growth" />
+        </SectionCard>
 
-        <SectionCard title="Recent platform activity" icon="i-lucide-activity">
-          <UEmpty v-if="!activity?.items.length" icon="i-lucide-activity" title="Nothing yet" size="sm" />
-          <ul v-else class="space-y-3">
-            <li v-for="a in activity.items" :key="a.id" class="text-sm">
-              <p class="text-highlighted">{{ a.business?.name ?? 'Business' }}</p>
-              <p class="text-xs text-muted">{{ a.summary }} · {{ timeAgo(a.createdAt) }}</p>
+        <SectionCard title="Activity in the last 30 days" icon="i-lucide-activity" :description="insights ? `${formatNumber(usageTotal)} business${usageTotal === 1 ? '' : 'es'} in all` : undefined">
+          <USkeleton v-if="!insights" class="h-56" />
+          <div v-else>
+            <div class="flex h-4 w-full gap-0.5 overflow-hidden rounded-full" role="img" :aria-label="usageParts.map((p) => `${p.label}: ${p.count}`).join(', ')">
+              <template v-for="p in usageParts" :key="p.key">
+                <UTooltip v-if="p.count" :text="`${p.label}: ${p.count}`">
+                  <div class="h-full first:rounded-l-full last:rounded-r-full" :class="p.swatch" :style="{ width: `${(p.count / usageTotal) * 100}%` }" />
+                </UTooltip>
+              </template>
+            </div>
+            <ul class="mt-6 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              <li v-for="p in usageParts" :key="p.key" class="flex items-start gap-3">
+                <span class="mt-1 size-3 shrink-0 rounded-[3px]" :class="p.swatch" />
+                <span class="min-w-0">
+                  <span class="block text-sm text-highlighted">{{ p.label }}</span>
+                  <span class="block text-xs text-muted">{{ p.help }}</span>
+                </span>
+                <span class="ml-auto text-right tabular">
+                  <span class="block text-lg font-semibold text-highlighted leading-tight">{{ formatNumber(p.count) }}</span>
+                  <span class="block text-xs text-muted">{{ usageTotal ? Math.round((p.count / usageTotal) * 100) : 0 }}%</span>
+                </span>
+              </li>
+            </ul>
+          </div>
+        </SectionCard>
+
+        <SectionCard title="Sign-ins" icon="i-lucide-log-in" description="Successful sign-ins by business employees each month.">
+          <template #actions><UButton color="neutral" variant="ghost" size="xs" :icon="tables.signins ? 'i-lucide-chart-column' : 'i-lucide-table'" :label="tables.signins ? 'Chart' : 'Table'" @click="tables.signins = !tables.signins" /></template>
+          <USkeleton v-if="!insights && insightsStatus === 'pending'" class="h-56" />
+          <MonthBars v-else :points="signInPoints" :unit="['sign-in', 'sign-ins']" aria-label="Sign-ins by month" :table="tables.signins" />
+        </SectionCard>
+
+        <SectionCard title="Needs attention" icon="i-lucide-bell" description="Overdue and due-soon subscriptions.">
+          <template #actions><UButton to="/platform/billing" color="neutral" variant="ghost" size="xs" label="Plans & payments" trailing-icon="i-lucide-chevron-right" /></template>
+          <USkeleton v-if="!billing" class="h-40" />
+          <UEmpty v-else-if="!billing.attention.length && !billing.trialsEnding.length" icon="i-lucide-circle-check" title="All paid up" description="No overdue or due-soon subscriptions." size="sm" />
+          <ul v-else class="-mx-5 sm:-mx-6 divide-y divide-default border-t border-default">
+            <li v-for="r in [...billing.attention, ...billing.trialsEnding].slice(0, 6)" :key="r.id">
+              <NuxtLink :to="`/platform/businesses/${r.id}`" class="flex items-center gap-3 px-5 sm:px-6 py-2.5 hover:bg-elevated/50">
+                <span class="flex-1 min-w-0">
+                  <span class="block text-sm font-medium text-highlighted truncate">{{ r.name }}</span>
+                  <span class="block text-xs text-muted">
+                    {{ r.plan ?? 'No plan' }} ·
+                    <template v-if="r.state === 'OVERDUE'">{{ r.daysLate !== null ? `${r.daysLate} day${r.daysLate === 1 ? '' : 's'} overdue` : 'Never paid' }}</template>
+                    <template v-else-if="r.state === 'DUE_SOON'">paid until {{ formatDate(r.paidUntil) }}</template>
+                    <template v-else>trial ends {{ formatDate(r.trialEndsAt) }}</template>
+                  </span>
+                </span>
+                <UBadge :color="SUBSCRIPTION_STATE_COLORS[r.state]" variant="subtle" size="sm" :label="r.state === 'TRIAL' ? 'Trial ending' : SUBSCRIPTION_STATE_LABELS[r.state]" />
+              </NuxtLink>
             </li>
           </ul>
         </SectionCard>
+
+        <SectionCard title="Businesses by type" icon="i-lucide-shapes">
+          <USkeleton v-if="!insights" class="h-40" />
+          <RankBars v-else :items="insights.byType" :unit="['business', 'businesses']" />
+        </SectionCard>
+
+        <SectionCard title="Businesses by town" icon="i-lucide-map-pin" description="As entered when the business signed up.">
+          <USkeleton v-if="!insights" class="h-40" />
+          <RankBars v-else :items="insights.byCity" :unit="['business', 'businesses']" />
+        </SectionCard>
       </div>
 
-      <UModal :open="!!target" :title="target?.status === 'ACTIVE' ? `Suspend ${target?.name}?` : `Reactivate ${target?.name}?`" :description="target?.status === 'ACTIVE' ? 'All of its employees are signed out immediately and cannot sign in. No data is deleted.' : 'Its employees will be able to sign in again.'" @update:open="(v) => { if (!v) target = null }">
-        <template #body>
-          <UFormField label="Reason" hint="Optional" help="Visible to platform administrators and recorded in the audit trail.">
-            <UTextarea v-model="reason" :rows="2" class="w-full" maxlength="240" />
-          </UFormField>
-        </template>
-        <template #footer>
-          <div class="flex justify-end gap-2 w-full">
-            <UButton color="neutral" variant="ghost" label="Cancel" @click="target = null" />
-            <UButton :color="target?.status === 'ACTIVE' ? 'error' : 'primary'" :loading="saving" :label="target?.status === 'ACTIVE' ? 'Suspend business' : 'Reactivate business'" @click="applyStatus" />
-          </div>
-        </template>
-      </UModal>
+      <SectionCard title="Recent platform activity" icon="i-lucide-scroll-text">
+        <template #actions><UButton to="/platform/audit" color="neutral" variant="ghost" size="xs" label="Audit log" trailing-icon="i-lucide-chevron-right" /></template>
+        <USkeleton v-if="!activity" class="h-32" />
+        <UEmpty v-else-if="!activity.items.length" icon="i-lucide-activity" title="Nothing yet" size="sm" />
+        <ul v-else class="grid gap-x-8 gap-y-3 md:grid-cols-2">
+          <li v-for="a in activity.items" :key="a.id" class="text-sm min-w-0">
+            <p class="text-highlighted truncate">{{ a.summary }}</p>
+            <p class="text-xs text-muted truncate"><template v-if="a.business">{{ a.business.name }} · </template>{{ a.by?.fullName ?? 'System' }} · {{ timeAgo(a.createdAt) }}</p>
+          </li>
+        </ul>
+      </SectionCard>
     </template>
   </AppPage>
 </template>

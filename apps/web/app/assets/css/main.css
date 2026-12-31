@@ -137,6 +137,11 @@ body {
   background-image: repeating-linear-gradient(90deg, currentColor 0 1.5px, transparent 1.5px 4px);
 }
 
+/* Diagonal hatching: tells two grey chart parts apart without relying on colour. */
+.bunora-hatch {
+  background-image: repeating-linear-gradient(45deg, var(--ui-text-dimmed) 0 1.5px, transparent 1.5px 5px);
+}
+
 /* Light/dark switch: the whole screen fades softly from one appearance to the
    other (see useThemeSwitch). */
 ::view-transition-old(root),
